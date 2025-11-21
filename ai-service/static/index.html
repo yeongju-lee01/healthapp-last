@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>헬스 코치 AI (운동 루틴 포함)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: 'Noto Sans KR', system-ui, -apple-system, Segoe UI, Arial; background:#f8f9fa; padding:30px; }
+    .container { max-width: 680px; margin: 0 auto; background: #fff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.08); padding: 24px 28px; }
+    h2 { text-align: center; margin: 0 0 16px; }
+    label { display:block; margin-top:10px; font-weight:600; }
+    input, select { width:100%; padding:10px 12px; margin-top:6px; border-radius:10px; border:1px solid #d0d7de; }
+    button { width:100%; margin-top:18px; padding:12px; background:#0d6efd; color:#fff; border:0; border-radius:10px; font-size:16px; cursor:pointer; }
+    button:hover { background:#0b5ed7; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .card { background:#f6f8fa; border:1px solid #e5e7eb; border-radius:12px; padding:12px 14px; margin-top:12px; }
+    .k { display:inline-block; width:64px; color:#6b7280; }
+    pre { background:#111; color:#e8e8e8; padding:12px; border-radius:10px; white-space:pre-wrap; }
+    .small { color:#6b7280; font-size:13px; }
+    #result { display:none; margin-top:20px; }
+    ul.list { margin:0; padding-left:20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>💪 헬스 코치 AI</h2>
+
+    <div class="row">
+      <div><label>나이</label><input type="number" id="age" value="25" /></div>
+      <div><label>성별</label><select id="gender"><option value="M">남성</option><option value="F">여성</option></select></div>
+      <div><label>키 (cm)</label><input type="number" id="height" value="175" /></div>
+      <div><label>몸무게 (kg)</label><input type="number" id="weight" value="70" /></div>
+      <div><label>목표</label><select id="goal"><option value="감량">감량</option><option value="유지">유지</option><option value="벌크업">벌크업</option></select></div>
+      <div><label>주당 운동일수</label><input type="number" id="days" value="4" /></div>
+      <div><label>1회 운동시간 (분)</label><input type="number" id="minutes" value="45" /></div>
+    </div>
+
+    <button id="go">AI 추천 받기</button>
+    <div class="small" id="status"></div>
+
+    <div id="result">
+      <h3>추천 결과</h3>
+      <div id="pretty"></div>
+
+      <details style="margin-top:12px">
+        <summary>원본 JSON 보기</summary>
+        <pre id="raw"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function setBusy(b){
+      $("go").disabled = b;
+      $("status").textContent = b ? "AI가 추천을 생성 중입니다..." : "";
+    }
+
+    function formatMainItem(x){
+      if (typeof x === "string") return x;
+      if (!x || typeof x !== "object") return String(x ?? "");
+      const name = x.exercise || x.name || x.move || "-";
+      const parts = [];
+      if (x.sets) parts.push(`${x.sets}세트`);
+      if (x.reps) parts.push(`${x.reps}회`);
+      if (x.time) parts.push(`${x.time}`);
+      if (x.weight) parts.push(`${x.weight}kg`);
+      if (x.rest) parts.push(`휴식 ${x.rest}`);
+      return parts.length ? `${name} (${parts.join(" · ")})` : name;
+    }
+
+    function render(data){
+      $("result").style.display = "block";
+      $("raw").textContent = JSON.stringify(data, null, 2);
+      const sections = [];
+
+      // 🏃 운동 루틴
+      if (Array.isArray(data.workout) && data.workout.length){
+        sections.push(`<h4>🏋️ 운동 루틴</h4>`);
+        data.workout.forEach(d=>{
+          const mainArr = Array.isArray(d.main) ? d.main : (d.main ? [d.main] : []);
+          const mainHTML = mainArr.map(i=>`<li>${formatMainItem(i)}</li>`).join("");
+          sections.push(`
+            <div class="card">
+              <div><b>${d.day || "요일"}</b></div>
+              ${d.warmup ? `<div><span class="k">워밍업</span> ${d.warmup}</div>` : ""}
+              ${mainHTML ? `<ul class="list">${mainHTML}</ul>` : ""}
+              ${d.cooldown ? `<div><span class="k">마무리</span> ${d.cooldown}</div>` : ""}
+            </div>
+          `);
+        });
+      }
+
+      // 🍽️ 식단
+      const di = data.diet_detail || {};
+      sections.push(`<h4 style="margin-top:16px">🍽️ 식단</h4>
+        <div class="card">
+          <div><span class="k">아침</span> ${di.breakfast ?? (data.diet || "-")}</div>
+          <div><span class="k">점심</span> ${di.lunch ?? "-"}</div>
+          <div><span class="k">저녁</span> ${di.dinner ?? "-"}</div>
+          <div><span class="k">간식</span> ${di.snack ?? "-"}</div>
+          <div class="small" style="margin-top:6px">총 섭취 kcal: ${di.total_kcal ?? "—"}</div>
+        </div>`);
+
+      // 🧘 생활습관 + 🚶 걷기
+      if (data.lifestyle){
+        sections.push(`<h4 style="margin-top:16px">🧘 생활 습관</h4>
+          <div class="card">${data.lifestyle}</div>`);
+      }
+      if (data.walking){
+        sections.push(`<h4 style="margin-top:16px">🚶 걷기 권장</h4>
+          <div class="card">${data.walking}</div>`);
+      }
+
+      $("pretty").innerHTML = sections.join("\n");
+    }
+
+    async function send(){
+      setBusy(true);
+      try{
+        const body = {
+          age: Number($("age").value),
+          gender: $("gender").value,
+          height: Number($("height").value),
+          weight: Number($("weight").value),
+          goal: $("goal").value,
+          days: Number($("days").value),
+          minutes: Number($("minutes").value),
+        };
+
+        const res = await fetch("/recommend", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok){
+          const t = await res.text();
+          throw new Error(`HTTP ${res.status} — ${t.slice(0,200)}`);
+        }
+
+        const data = await res.json();
+        render(data);
+      }catch(err){
+        $("result").style.display = "block";
+        $("pretty").innerHTML = `<div class="err">요청 실패: ${err.message || err}</div>`;
+        $("raw").textContent = "";
+        console.error(err);
+      }finally{
+        setBusy(false);
+      }
+    }
+
+    $("go").addEventListener("click", send);
+  </script>
+</body>
+</html>

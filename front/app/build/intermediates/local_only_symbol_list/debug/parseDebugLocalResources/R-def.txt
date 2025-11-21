@@ -1,0 +1,35 @@
+R_DEF: Internal format may change without notice
+local
+color black
+color white
+drawable ic_launcher_background
+drawable ic_launcher_foreground
+id btnGoRecommend
+id btnLogin
+id btnRequestRecommend
+id btnSignup
+id btnToLogin
+id btnToSignup
+id editAge
+id editDays
+id editEmail
+id editGender
+id editGoal
+id editHeight
+id editMinutes
+id editName
+id editPassword
+id editWeight
+id main
+id textResult
+layout activity_ai_recommend
+layout activity_login
+layout activity_main
+layout activity_signup
+mipmap ic_launcher
+mipmap ic_launcher_round
+string app_name
+style Base.Theme.Healthapp
+style Theme.Healthapp
+xml backup_rules
+xml data_extraction_rules
